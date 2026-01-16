@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Student System | جامعة بنغازي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap');
+        body { font-family: 'Tajawal', sans-serif; transition: background 0.3s; }
+        body.dark { background-color: #0f172a; color: #f8fafc; }
+        .dark .bg-white { background-color: #1e293b; color: #f8fafc; }
+        .nav-link.active { border-bottom: 3px solid #fbbf24; color: #fbbf24 !important; }
+        .uob-logo { width: 60px; height: 60px; background: white; border-radius: 50%; padding: 2px; border: 2px solid #b45309; }
+        .context-menu {
+            position: fixed; background: white; border-radius: 8px; box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            display: none; z-index: 1000; min-width: 150px; border: 1px solid #e2e8f0;
+        }
+        .dark .context-menu { background: #1e293b; border-color: #334155; }
+        .context-menu button { width: 100%; text-align: right; padding: 10px 15px; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+        .dark .context-menu button { border-bottom: 1px solid #334155; color: white; }
+        .context-menu button:hover { background: #f8fafc; color: #2563eb; }
+        .dark .context-menu button:hover { background: #334155; }
+        input:invalid { border-color: #ef4444; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50">
+
+    <!-- Header (Master Page) -->
+    <header class="bg-blue-900 text-white shadow-xl sticky top-0 z-50 border-b-4 border-amber-600">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-4 space-x-reverse cursor-pointer" onclick="navigate('home')">
+                <img src="https://upload.wikimedia.org/wikipedia/en/thumb/5/5e/University_of_Benghazi_Logo.svg/1200px-University_of_Benghazi_Logo.svg.png" class="uob-logo">
+                <div>
+                    <h1 class="text-lg font-bold">جامعة بنغازي</h1>
+                    <p class="text-xs text-amber-400">نظام إدارة كلية تقنية المعلومات</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="themeToggle" class="w-9 h-9 rounded-full bg-blue-800 flex items-center justify-center hover:bg-blue-700">
+                    <i class="fas fa-moon" id="themeIcon"></i>
+                </button>
+                <div id="authArea"></div>
+            </div>
+        </div>
+        <nav class="bg-blue-950/60 backdrop-blur-md overflow-x-auto">
+            <div class="container mx-auto">
+                <ul class="flex whitespace-nowrap py-2 px-4 gap-6 text-sm font-medium">
+                    <li><a href="#" onclick="navigate('home')" class="nav-link" data-page="home">الرئيسية</a></li>
+                    <li><a href="#" onclick="navigate('activities')" class="nav-link" data-page="activities">الأنشطة</a></li>
+                    <li><a href="#" onclick="navigate('departments')" class="nav-link" data-page="departments">الأقسام</a></li>
+                    <li><a href="#" onclick="navigate('register')" class="nav-link" data-page="register">التسجيل</a></li>
+                    <li><a href="#" onclick="navigate('about')" class="nav-link" data-page="about">عن الكلية</a></li>
+                    <li><a href="#" onclick="navigate('contact')" class="nav-link" data-page="contact">اتصل بنا</a></li>
+                </ul>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Context Menu Placeholder -->
+    <div id="globalMenu" class="context-menu"></div>
+
+    <!-- Dynamic Content -->
+    <main id="content" class="flex-grow"></main>
+
+    <!-- Footer (Master Page) -->
+    <footer class="bg-white dark:bg-slate-900 border-t dark:border-slate-800 py-6 mt-auto">
+        <div class="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <p class="text-sm text-gray-500">حقوق الطبع والنشر &copy; <span id="year"></span> كلية تقنية المعلومات - جامعة بنغازي</p>
+            <div class="flex gap-6 text-gray-400 text-sm">
+                <a href="#" class="hover:text-blue-600">سياسة الخصوصية</a>
+                <a href="#" class="hover:text-blue-600">مساعدة</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-5 bg-green-600 text-white px-5 py-2 rounded shadow-xl opacity-0 transition-all pointer-events-none z-[2000]"></div>
+
+    <script>
+        // State Management
+        let currentUser = JSON.parse(localStorage.getItem('session')) || null;
+        let isDark = localStorage.getItem('theme') === 'dark';
+
+        const DEPARTMENTS = [
+            { id: "AI", name: "الذكاء الاصطناعي", head: "د. صالح العوامي", teachers: 12, courses: 45 },
+            { id: "CS", name: "علوم الحاسب", head: "أ.د. جمال الزايدي", teachers: 15, courses: 50 },
+            { id: "NET", name: "الشبكات والاتصالات", head: "د. محمد الفيتوري", teachers: 10, courses: 38 },
+            { id: "IS", name: "نظم المعلومات", head: "د. عبد السلام المهدوي", teachers: 14, courses: 42 },
+            { id: "SW", name: "هندسة البرمجيات", head: "د. إيمان الشريف", teachers: 11, courses: 40 }
+        ];
+
+        const ACTIVITIES = [
+            { id: 1, title: "ندوة الذكاء الاصطناعي", date: "2025-11-20", desc: "مناقشة مستقبل الـ Generative AI في ليبيا." },
+            { id: 2, title: "مسابقة البرمجة", date: "2025-12-05", desc: "المسابقة السنوية لطلاب الكلية (UOBPC)." },
+            { id: 3, title: "ورشة عمل الشبكات", date: "2026-01-10", desc: "تدريب عملي على معدات سيسكو الحديثة." }
+        ];
+
+        window.onload = () => {
+            document.getElementById('year').innerText = new Date().getFullYear();
+            applyTheme();
+            updateAuthUI();
+            navigate('home');
+            window.onclick = () => document.getElementById('globalMenu').style.display = 'none';
+        };
+
+        function navigate(page, data = null) {
+            const container = document.getElementById('content');
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.page === page));
+            
+            // Context Menu reset on navigation
+            document.getElementById('globalMenu').style.display = 'none';
+
+            if(page === 'home') renderHome(container);
+            else if(page === 'activities') renderActivities(container);
+            else if(page === 'departments') renderDepartments(container);
+            else if(page === 'register') renderRegister(container);
+            else if(page === 'about') renderAbout(container);
+            else if(page === 'contact') renderContact(container);
+            else if(page === 'login') renderLogin(container);
+            else if(page === 'profile') renderProfile(container);
+        }
+
+        // --- Renderers ---
+
+        function renderHome(el) {
+            el.innerHTML = `
+                <div class="h-[70vh] flex flex-col items-center justify-center text-center bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 text-white p-6 relative overflow-hidden">
+                    <div class="absolute inset-0 opacity-10 pointer-events-none">
+                        <i class="fas fa-code text-[20rem] absolute -top-20 -left-20"></i>
+                        <i class="fas fa-network-wired text-[20rem] absolute -bottom-20 -right-20"></i>
+                    </div>
+                    <h2 class="text-4xl md:text-7xl font-black mb-4 z-10">بوابة الطالب الذكية</h2>
+                    <p class="text-xl text-amber-400 font-light mb-8 z-10">جامعة بنغازي - كلية تقنية المعلومات</p>
+                    <div class="flex gap-4 z-10">
+                        <button onclick="navigate('register')" class="bg-amber-600 px-8 py-3 rounded-xl font-bold hover:scale-105 transition-transform">تسجيل جديد</button>
+                        <button onclick="navigate('login')" class="bg-white/10 px-8 py-3 rounded-xl font-bold border border-white/20 hover:bg-white/20">دخول الطلاب</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderRegister(el) {
+            el.innerHTML = `
+                <div class="container mx-auto p-8 max-w-4xl">
+                    <div class="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700">
+                        <div class="flex justify-between items-center mb-8">
+                            <h2 class="text-2xl font-bold dark:text-white border-r-4 border-amber-500 pr-3">نموذج تسجيل الطالب</h2>
+                            <div class="flex gap-2">
+                                <input type="text" id="lookupId" placeholder="رقم القيد للبحث" class="text-xs p-2 border rounded dark:bg-slate-900 dark:text-white">
+                                <button onclick="showStudent()" class="bg-blue-600 text-white px-3 py-1 rounded text-xs">Show</button>
+                                <button onclick="deleteStudent()" class="bg-red-600 text-white px-3 py-1 rounded text-xs">Delete</button>
+                            </div>
+                        </div>
+                        
+                        <form id="regForm" onsubmit="saveStudent(event)" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Basic Info -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">رقم القيد (Student ID)</label>
+                                    <input type="text" id="sid" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white" placeholder="مثلاً: 12345">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">الاسم بالعربي</label>
+                                    <input type="text" id="sArb" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">Name in English</label>
+                                    <input type="text" id="sEn" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">كلمة المرور</label>
+                                    <input type="password" id="sPass" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                </div>
+                            </div>
+                            
+                            <!-- Detailed Info -->
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">البريد الإلكتروني</label>
+                                    <input type="email" id="sEmail" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">رقم الهاتف</label>
+                                    <input type="tel" id="sPhone" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-bold mb-1 dark:text-gray-300">الجنس</label>
+                                        <select id="sGender" class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                            <option value="Male">ذكر</option>
+                                            <option value="Female">أنثى</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold mb-1 dark:text-gray-300">تاريخ الميلاد</label>
+                                        <input type="date" id="sBod" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 dark:text-gray-300">القسم</label>
+                                    <select id="sDept" class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white">
+                                        ${DEPARTMENTS.map(d => `<option value="${d.id}">${d.name}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="md:col-span-2 mt-4">
+                                <button type="submit" class="w-full bg-blue-900 text-white py-4 rounded-xl font-bold hover:bg-blue-800 shadow-lg">حفظ البيانات (Store in LocalStorage)</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function saveStudent(e) {
+            e.preventDefault();
+            const sid = document.getElementById('sid').value;
+            const deptId = document.getElementById('sDept').value;
+            const deptName = DEPARTMENTS.find(d => d.id === deptId).name;
+
+            const studentData = {
+                student_ID: sid,
+                student_Arb_Name: document.getElementById('sArb').value,
+                student_En_Name: document.getElementById('sEn').value,
+                student_Password: document.getElementById('sPass').value,
+                student_department_id: deptId,
+                student_department_Name: deptName,
+                student_Email: document.getElementById('sEmail').value,
+                student_phone: document.getElementById('sPhone').value,
+                student_Gender: document.getElementById('sGender').value,
+                student_BoD: document.getElementById('sBod').value
+            };
+
+            // Store as JSON in local storage using ID as key
+            localStorage.setItem(`std_${sid}`, JSON.stringify(studentData));
+            msg(`تم حفظ بيانات الطالب ${sid} بنجاح`);
+            e.target.reset();
+        }
+
+        function showStudent() {
+            const sid = document.getElementById('lookupId').value;
+            const data = localStorage.getItem(`std_${sid}`);
+            if(data) {
+                const s = JSON.parse(data);
+                document.getElementById('sid').value = s.student_ID;
+                document.getElementById('sArb').value = s.student_Arb_Name;
+                document.getElementById('sEn').value = s.student_En_Name;
+                document.getElementById('sPass').value = s.student_Password;
+                document.getElementById('sEmail').value = s.student_Email;
+                document.getElementById('sPhone').value = s.student_phone;
+                document.getElementById('sGender').value = s.student_Gender;
+                document.getElementById('sBod').value = s.student_BoD;
+                document.getElementById('sDept').value = s.student_department_id;
+                msg('تم استرجاع البيانات');
+            } else {
+                msg('رقم القيد غير موجود', 'bg-red-600');
+            }
+        }
+
+        function deleteStudent() {
+            const sid = document.getElementById('lookupId').value;
+            if(localStorage.getItem(`std_${sid}`)) {
+                localStorage.removeItem(`std_${sid}`);
+                msg('تم حذف ملف الطالب نهائياً');
+                document.getElementById('regForm').reset();
+            } else {
+                msg('رقم القيد غير موجود للحذف', 'bg-red-600');
+            }
+        }
+
+        function renderActivities(el) {
+            el.innerHTML = `
+                <div class="container mx-auto p-8">
+                    <h2 class="text-3xl font-bold mb-8 dark:text-white">أخبار وأنشطة الكلية</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${ACTIVITIES.map(act => `
+                            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-md border overflow-hidden flex flex-col">
+                                <div class="bg-blue-900 p-4 flex justify-between items-center text-white">
+                                    <h3 class="font-bold">${act.title}</h3>
+                                    <button onclick="openActivityMenu(event, ${act.id})" class="text-white hover:text-amber-400">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </button>
+                                </div>
+                                <div class="p-6 flex-grow">
+                                    <p class="text-gray-500 text-sm mb-4 leading-relaxed">${act.desc}</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-900 p-3 text-xs text-gray-400 flex justify-between border-t">
+                                    <span>التاريخ: ${act.date}</span>
+                                    <span>IT Faculty</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openActivityMenu(e, id) {
+            e.stopPropagation();
+            const menu = document.getElementById('globalMenu');
+            menu.innerHTML = `
+                <button onclick="msg('عرض تفاصيل النشاط رقم ${id}')"><i class="fas fa-info-circle ml-2"></i> Detail</button>
+                <button onclick="msg('تعديل متاح للمشرفين فقط')"><i class="fas fa-edit ml-2"></i> Edit</button>
+                <button onclick="msg('تم إخفاء النشاط من العرض')"><i class="fas fa-trash ml-2 text-red-500"></i> Delete</button>
+            `;
+            menu.style.display = 'block';
+            menu.style.left = `${e.clientX - 150}px`;
+            menu.style.top = `${e.clientY}px`;
+        }
+
+        function renderDepartments(el) {
+            el.innerHTML = `
+                <div class="container mx-auto p-8">
+                    <h2 class="text-3xl font-bold mb-10 dark:text-white border-r-4 border-amber-500 pr-4">الأقسام العلمية</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        ${DEPARTMENTS.map(dept => `
+                            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border overflow-hidden">
+                                <div class="bg-blue-900 p-5 flex justify-between items-center text-white">
+                                    <h3 class="font-bold text-lg">${dept.name}</h3>
+                                    <button onclick="openDeptMenu(event, '${dept.id}')" class="hover:text-amber-400"><i class="fas fa-ellipsis-v"></i></button>
+                                </div>
+                                <div class="p-6">
+                                    <div class="mb-2"><span class="text-xs text-gray-400 block">رئيس القسم</span><span class="dark:text-white font-bold">${dept.head}</span></div>
+                                    <div class="flex gap-4 mt-4">
+                                        <div class="text-center bg-blue-50 dark:bg-slate-900 p-2 rounded flex-1">
+                                            <span class="block text-xl font-bold text-blue-900 dark:text-blue-400">${dept.teachers}</span>
+                                            <span class="text-[10px] text-gray-400">عضو هيئة تدريس</span>
+                                        </div>
+                                        <div class="text-center bg-amber-50 dark:bg-slate-900 p-2 rounded flex-1">
+                                            <span class="block text-xl font-bold text-amber-600">${dept.courses}</span>
+                                            <span class="text-[10px] text-gray-400">مقرر دراسي</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openDeptMenu(e, id) {
+            e.stopPropagation();
+            const menu = document.getElementById('globalMenu');
+            menu.innerHTML = `
+                <button onclick="msg('تعديل القسم')"><i class="fas fa-edit ml-2"></i> Edit</button>
+                <button onclick="msg('قائمة المدرسين')"><i class="fas fa-user-tie ml-2"></i> Teachers</button>
+                <button onclick="msg('المقررات الدراسية')"><i class="fas fa-book ml-2"></i> Courses</button>
+            `;
+            menu.style.display = 'block';
+            menu.style.left = `${e.clientX - 150}px`;
+            menu.style.top = `${e.clientY}px`;
+        }
+
+        function renderLogin(el) {
+            el.innerHTML = `
+                <div class="container mx-auto p-8 max-w-md flex items-center justify-center min-h-[50vh]">
+                    <div class="bg-white dark:bg-slate-800 p-10 rounded-3xl shadow-2xl border w-full">
+                        <h2 class="text-2xl font-bold mb-6 dark:text-white text-center">دخول الطلاب</h2>
+                        <form onsubmit="handleLogin(event)" class="space-y-5">
+                            <div>
+                                <label class="block text-sm mb-1 text-gray-500">Username (Student ID)</label>
+                                <input type="text" id="lid" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm mb-1 text-gray-500">Password</label>
+                                <input type="password" id="lpass" required class="w-full p-3 border rounded dark:bg-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <button class="w-full bg-blue-900 text-white py-3 rounded-xl font-bold hover:bg-blue-800 transition shadow-lg">Login</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const id = document.getElementById('lid').value;
+            const pass = document.getElementById('lpass').value;
+            const raw = localStorage.getItem(`std_${id}`);
+            
+            if(raw) {
+                const s = JSON.parse(raw);
+                if(s.student_Password === pass) {
+                    currentUser = s;
+                    localStorage.setItem('session', JSON.stringify(s));
+                    updateAuthUI();
+                    navigate('profile');
+                    return;
+                }
+            }
+            // If failed -> Redirect to Home as per project rule 11
+            msg('بيانات خاطئة، جاري التوجيه للرئيسية...', 'bg-red-600');
+            setTimeout(() => navigate('home'), 1500);
+        }
+
+        function renderProfile(el) {
+            if(!currentUser) return navigate('login');
+            el.innerHTML = `
+                <div class="container mx-auto p-8 max-w-3xl">
+                    <div class="bg-white dark:bg-slate-800 p-10 rounded-3xl shadow-2xl border flex flex-col md:flex-row gap-8 items-center md:items-start">
+                        <div class="relative">
+                            <img src="https://api.dicebear.com/7.x/initials/svg?seed=${currentUser.student_ID}&backgroundColor=003366" class="w-40 h-40 rounded-2xl border-4 border-amber-500 shadow-xl">
+                            <div class="absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 rounded-full border-4 border-white"></div>
+                        </div>
+                        <div class="flex-grow text-center md:text-right">
+                            <span class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full uppercase">${currentUser.student_department_Name}</span>
+                            <h2 class="text-4xl font-black dark:text-white mt-2 mb-1">${currentUser.student_Arb_Name}</h2>
+                            <p class="text-gray-400 mb-6 font-mono">${currentUser.student_En_Name}</p>
+                            
+                            <div class="grid grid-cols-2 gap-4 text-sm">
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg">
+                                    <span class="block text-gray-400">رقم القيد</span>
+                                    <span class="font-bold dark:text-white">${currentUser.student_ID}</span>
+                                </div>
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg">
+                                    <span class="block text-gray-400">البريد الإلكتروني</span>
+                                    <span class="font-bold dark:text-white">${currentUser.student_Email}</span>
+                                </div>
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg">
+                                    <span class="block text-gray-400">الهاتف</span>
+                                    <span class="font-bold dark:text-white">${currentUser.student_phone}</span>
+                                </div>
+                                <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-lg">
+                                    <span class="block text-gray-400">تاريخ الميلاد</span>
+                                    <span class="font-bold dark:text-white">${currentUser.student_BoD}</span>
+                                </div>
+                            </div>
+                            
+                            <button onclick="logout()" class="mt-8 bg-red-600 text-white px-8 py-2 rounded-xl font-bold hover:bg-red-700">Log Out</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function logout() { currentUser = null; localStorage.removeItem('session'); updateAuthUI(); navigate('home'); }
+
+        function renderAbout(el) {
+            el.innerHTML = `
+                <div class="container mx-auto p-8 max-w-4xl">
+                    <div class="text-center mb-10">
+                        <h2 class="text-3xl font-bold dark:text-white border-b-4 border-amber-500 inline-block pb-1">عن كلية تقنية المعلومات</h2>
+                    </div>
+                    <div class="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-300 leading-loose">
+                        <p class="mb-4">تعتبر كلية تقنية المعلومات بجامعة بنغازي من الكليات الرائدة في ليبيا، حيث تهدف إلى تزويد الطلاب بالمهارات التقنية والبرمجية اللازمة لمواكبة التطور العالمي.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
+                            <div class="p-6 bg-blue-50 dark:bg-slate-800 rounded-xl border-r-4 border-blue-900">
+                                <h4 class="font-bold text-blue-900 dark:text-blue-400 mb-2">رؤيتنا</h4>
+                                <p class="text-sm">الريادة والتميز في التعليم والبحث العلمي في مجالات تقنية المعلومات.</p>
+                            </div>
+                            <div class="p-6 bg-amber-50 dark:bg-slate-800 rounded-xl border-r-4 border-amber-500">
+                                <h4 class="font-bold text-amber-600 mb-2">رسالتنا</h4>
+                                <p class="text-sm">إعداد كوادر مؤهلة علمياً وعملياً للمساهمة في بناء المجتمع الرقمي.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderContact(el) {
+            el.innerHTML = `
+                <div class="container mx-auto p-8 max-w-xl text-center">
+                    <h2 class="text-3xl font-bold mb-8 dark:text-white">اتصل بنا</h2>
+                    <div class="bg-white dark:bg-slate-800 p-8 rounded-2xl border shadow-lg">
+                        <input type="text" placeholder="الاسم" class="w-full p-3 mb-4 border rounded dark:bg-slate-900 dark:text-white">
+                        <input type="email" placeholder="البريد الإلكتروني" class="w-full p-3 mb-4 border rounded dark:bg-slate-900 dark:text-white">
+                        <textarea placeholder="رسالتك..." class="w-full p-3 mb-4 border rounded dark:bg-slate-900 dark:text-white" rows="4"></textarea>
+                        <button onclick="msg('تم استلام رسالتك بنجاح')" class="w-full bg-blue-900 text-white py-3 rounded-xl font-bold hover:bg-blue-800 shadow-md">إرسال</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Utils ---
+
+        function updateAuthUI() {
+            const area = document.getElementById('authArea');
+            area.innerHTML = currentUser ? 
+                `<button onclick="navigate('profile')" class="text-amber-400 font-bold text-sm bg-blue-950 px-3 py-2 rounded-lg border border-amber-500/20"><i class="fas fa-user-circle ml-2"></i>${currentUser.student_Arb_Name}</button>` : 
+                `<button onclick="navigate('login')" class="bg-amber-600 px-5 py-2 rounded-lg text-sm font-bold hover:bg-amber-700 shadow-md">Login</button>`;
+        }
+
+        function applyTheme() {
+            document.body.classList.toggle('dark', isDark);
+            document.getElementById('themeIcon').className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        }
+
+        document.getElementById('themeToggle').onclick = () => { isDark = !isDark; applyTheme(); };
+
+        function msg(t, c = 'bg-green-600') {
+            const toast = document.getElementById('toast');
+            toast.innerText = t;
+            toast.className = `fixed bottom-5 left-5 ${c} text-white px-5 py-2 rounded shadow-xl opacity-100 transition-all z-[2000]`;
+            setTimeout(() => toast.style.opacity = '0', 3000);
+        }
+    </script>
+</body>
+</html>
